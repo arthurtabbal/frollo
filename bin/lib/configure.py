@@ -79,12 +79,18 @@ def run_configure(*, first_run: bool = False) -> None:
         "todos os modelos mostram thinking; no Codex, aparecem só tópicos resumidos.",
         existing.get("thinking_autoresize", True),
     )
+    sound = _ask(
+        "SONS",
+        "Toques distintos para fim de turno, pergunta e erro.",
+        existing.get("sound", True),
+    )
 
     cfg = {
         "typewriter": typewriter,
         "gargoyles": gargoyles,
         "stats_pane": stats_pane,
         "thinking_autoresize": thinking_autoresize,
+        "sound": sound,
     }
     _save(cfg)
 

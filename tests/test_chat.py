@@ -60,6 +60,29 @@ class TestPasteEditorAusente:
         assert "meu-editor-magico" in out
 
 
+class TestTurnSounds:
+    @pytest.mark.parametrize("completed, reported_errors, expected", [
+        (True, False, "done"),
+        (True, True, "error"),
+        (False, False, "error"),
+    ])
+    def test_escolhe_um_som_ao_encerrar(self, client, completed, reported_errors, expected):
+        client.backend_profile = backend_profile("claude")
+        count = [0]
+
+        def run(current_client, _message, images=None):
+            current_client._last_turn_completed = completed
+            if reported_errors:
+                count[0] += 1
+            return False
+
+        with patch("chat.run_turn", side_effect=run), \
+             patch("chat.errors.error_count", side_effect=lambda: count[0]), \
+             patch("chat.sound.play") as play:
+            client._run_turn("oi")
+        play.assert_called_once_with(expected)
+
+
 class TestBackgroundContinuation:
     def test_auto_inicia_continuacao_antes_do_proximo_prompt(self, client):
         client.supervisor = MagicMock()

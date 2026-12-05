@@ -13,6 +13,7 @@ DEFAULTS: dict = {
     "stats_pane": True,
     "thinking_autoresize": True,
     "persistent": False,
+    "sound": True,
     "background_continuation": "notify",
 }
 

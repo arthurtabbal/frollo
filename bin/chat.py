@@ -108,6 +108,7 @@ from lib.runner.models import (
 from lib.runner.supervisor import POLICIES, SessionSupervisor
 from lib import config as _config
 from lib import errors
+from lib import sound
 from lib.configure import run_configure
 from lib.usage import fetch_usage
 
@@ -820,6 +821,7 @@ class ClaudeClient:
             self._ensure_usage_updater()
 
     def _run_turn(self, message, images=None):
+        errors_before = errors.error_count()
         user_message = message
         outbound_message = self._attach_interrupted_context(user_message)
         self._begin_interrupted_turn_capture(user_message, images=images)
@@ -831,6 +833,8 @@ class ClaudeClient:
         except KeyboardInterrupt:
             raise
         else:
+            sound.play("error" if errors.error_count() > errors_before or
+                       not getattr(self, "_last_turn_completed", False) else "done")
             if (self._backend_profile()["label"] != "codex"
                     and not getattr(self, "_last_turn_completed", True)):
                 preserved = self._preserve_interrupted_turn(reason="falha_do_backend")

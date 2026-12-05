@@ -13,6 +13,7 @@ from ..theme import DIM, RESET, YELLOW, WHITE, BG_PERM, BG_USER
 from ..gargulas import _gargula_comment
 from .text import _typewrite
 from .. import config
+from .. import sound
 
 
 @contextlib.contextmanager
@@ -54,6 +55,7 @@ def _add_to_allowlist(tool_name, cwd):
 
 
 def _show_perm_banner(tool_name, inp=None, *, blocked=False):
+    sound.play("question")
     label = "  permissão bloqueada  " if blocked else "  permissão  "
     sys.stdout.write(f"\n{BG_PERM}{WHITE}{label}{RESET}  {YELLOW}{tool_name}{RESET}")
     if inp:
@@ -239,6 +241,7 @@ def _pick_options(options, multiple):
 
 def ask_user_questions(tool_name, questions):
     """Renderiza perguntas normalizadas e devolve respostas por id."""
+    sound.play("question")
     sys.stdout.write(f"\n{BG_USER}{WHITE}  pergunta  {RESET}  {YELLOW}{tool_name or 'AskUser'}{RESET}\n")
     answers = {}
     with _cooked_stdin():

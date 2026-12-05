@@ -36,6 +36,12 @@ _TOOLS_DETAIL_LINES = 14           # no pane de tools cabe o suficiente pra depu
 SEVERITIES = ("warning", "error", "fatal")
 _COLOR = {"warning": WARN_FG, "error": ERROR_FG, "fatal": ERROR_FG}
 _ICON = {"warning": "!", "error": "✖", "fatal": "✖"}
+_error_count = 0
+
+
+def error_count():
+    """Número de erros visíveis; usado para escolher o som ao fim do turno."""
+    return _error_count
 
 
 def _truncate(raw):
@@ -177,7 +183,10 @@ def report(source, message, *, severity="error", code=None, detail=None, raw=Non
     `render` é a RenderQueue do turno, quando houver: o typewriter é drenado antes
     de escrever no stdout, senão a linha de erro entra no meio de uma animação.
     """
+    global _error_count
     rec = record(source, message, severity=severity, code=code, detail=detail, raw=raw)
+    if chat and rec["severity"] in ("error", "fatal"):
+        _error_count += 1
     log(rec)
     if tools:
         try:

@@ -270,6 +270,8 @@ Os três `characters/*.json` (~640 linhas somadas) são o maior bloco do projeto
 
 **Spinner animado**: enquanto aguarda eventos do subprocesso, anima `▲▲▲ pensando… Xs` com chamas ciclando em `_F` e "pensando…" ciclando em `_GLOW` (gradiente escuro→branco→escuro, efeito de lanterna). Loop usa `select(timeout=0.15)`.
 
+**Avisos sonoros**: `lib/sound.py` sintetiza três WAVs curtos com stdlib e dispara um player externo disponível (`paplay`, `pw-play`, `aplay` ou `ffplay`) sem bloquear o turno. `ClaudeClient._run_turn` escolhe conclusão ou erro a partir de `_last_turn_completed` e da contagem de erros visíveis do sink; perguntas e pedidos de permissão tocam antes de esperar input nos dois backends. `sound: true` por padrão; o wizard `--configure` permite desligar.
+
 **Gárgulas**: Victor (pomposo), Hugo (entediado, com fome), Gudule (niilista, melancólica). Definidas em `characters/*.json`. Comentam em:
 - Tool calls (tools pane) — categorias: Bash, Edit, Write, Read (demais ferramentas caem em `default`)
 - Acima do spinner / no fim do turno — categorias: thinking, bash_error, rate_limit, permission

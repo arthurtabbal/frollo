@@ -1400,6 +1400,8 @@ class _CodexRenderer:
         )
 
     def _ask_approval(self, payload):
+        from .. import sound
+        sound.play("question")
         approval = payload.get("approval") or {}
         command = payload.get("command") or {}
         sys.stdout.write(f"\n{YELLOW}permissão codex{RESET}  {approval.get('reason') or ''}\n")

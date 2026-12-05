@@ -46,6 +46,7 @@ Think of it as somewhere between:
 * **Execution statistics** — tokens, cost, context window and subscription quota, per turn and per session.
 * **Passive observer** — a system-wide hook captures every Claude Code session on the machine into an append-only JSONL event log; `observe.sh` tails and renders the stream.
 * **Typewriter pacing** — output is paced so you can follow the agent in real time instead of staring at a spinner and then receiving a wall of text. Any keypress skips ahead.
+* **Sound cues** — short, distinct tones announce a completed turn, a question or permission request, and a turn with an error. Disable them in `--configure` or set `"sound": false` in `~/.config/frollo/config.json`. Requires `paplay`, `pw-play`, `aplay`, or `ffplay` on the host.
 * **tmux-native** — the interface is just tmux panes: editor, chat, thinking, tools, stats.
 * **Loud failures** — errors never die quietly: they land in the chat, expand the tools pane with the details, and append to `~/.config/frollo/errors.jsonl`.
 * **Session picker and visual resume** — resume any previous session interactively and rehydrate its user/assistant conversation in the chat before the next prompt.
