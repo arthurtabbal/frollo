@@ -1,5 +1,6 @@
 """Testes para ClaudeClient — comportamento com dependências ausentes."""
 import sys
+import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -357,6 +358,48 @@ class TestCompactCommand:
 
 
 class TestUsageRefresh:
+    def test_poll_claude_atualiza_email_ao_trocar_de_conta(self, client, monkeypatch):
+        client._usage_errors_seen = set()
+        client._update_stats_title = MagicMock()
+        monkeypatch.setenv("CLAUDE_BIN", "/tmp/claude")
+
+        with patch("chat.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = '{"email": "primeira@example.com"}'
+            client._refresh_claude_account()
+            run.return_value.stdout = '{"email": "segunda@example.com"}'
+            client._refresh_claude_account()
+            run.return_value.stdout = '{"email": "segunda@example.com"}'
+            client._refresh_claude_account()
+
+        assert run.call_args.args[0] == ["/tmp/claude", "auth", "status", "--json"]
+        assert [call.args[0] for call in client._update_stats_title.call_args_list] == [
+            "primeira@example.com", "segunda@example.com",
+        ]
+
+    def test_poll_claude_limpa_email_ao_sair_da_conta(self, client):
+        client._usage_errors_seen = set()
+        client._update_stats_title = MagicMock()
+
+        with patch("chat.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = '{"email": "primeira@example.com"}'
+            client._refresh_claude_account()
+            run.return_value.stdout = '{}'
+            client._refresh_claude_account()
+
+        client._update_stats_title.assert_called_with(None)
+
+    def test_loop_claude_consulta_conta_mesmo_com_cota_em_cache(self, client):
+        client._last_usage_at = time.time()
+        client._refresh_claude_account = MagicMock()
+        client._fetch_usage_once = MagicMock()
+        with patch("chat.time.sleep", side_effect=KeyboardInterrupt):
+            with pytest.raises(KeyboardInterrupt):
+                client._usage_loop()
+        client._refresh_claude_account.assert_called_once_with()
+        client._fetch_usage_once.assert_not_called()
+
     def test_poll_codex_atualiza_contexto_antes_de_repintar_cota(self, client):
         client.backend_profile = backend_profile("codex")
         client._usage_errors_seen = set()

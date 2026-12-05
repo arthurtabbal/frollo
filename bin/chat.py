@@ -406,6 +406,33 @@ class ClaudeClient:
         self._write_quota_line(result)
         return result
 
+    def _refresh_claude_account(self):
+        claude_bin = os.environ.get("CLAUDE_BIN") or "claude"
+        try:
+            proc = subprocess.run(
+                [claude_bin, "auth", "status", "--json"],
+                capture_output=True, text=True, timeout=6,
+            )
+            if proc.returncode:
+                raise RuntimeError(proc.stderr.strip() or f"exit code {proc.returncode}")
+            status = json.loads(proc.stdout)
+            if not isinstance(status, dict):
+                raise ValueError("auth status não retornou um objeto JSON")
+        except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as exc:
+            errors.report_once(
+                self._usage_errors_seen, "claude_auth_status_failed",
+                "frollo/conta", f"{type(exc).__name__}: {exc}",
+                severity="warning", code="claude_auth_status_failed",
+                chat=False, tools=False,
+            )
+            return
+        email = status.get("email") or None
+        if (not getattr(self, "_claude_account_email_checked", False)
+                or email != getattr(self, "_claude_account_email", None)):
+            self._claude_account_email_checked = True
+            self._claude_account_email = email
+            self._update_stats_title(email)
+
     def _fetch_codex_usage_once(self):
         try:
             from lib.runner.codex import fetch_codex_usage
@@ -441,11 +468,10 @@ class ClaudeClient:
 
     def _usage_loop(self):
         while True:
+            self._refresh_claude_account()
             last = getattr(self, "_last_usage_at", 0.0)
-            wait = max(0.0, USAGE_REFRESH_SECONDS - (time.time() - last)) if last else 0.0
-            if wait:
-                time.sleep(wait)
-            self._fetch_usage_once()
+            if not last or time.time() - last >= USAGE_REFRESH_SECONDS:
+                self._fetch_usage_once()
             time.sleep(USAGE_REFRESH_SECONDS)
 
     def _codex_usage_loop(self):
