@@ -1,9 +1,6 @@
-**This repo is supposed to be used as config by NvChad users!**
+This is Frollo's optional NvChad configuration for Neovim 0.10 and 0.11.
+It includes Tree-sitter highlighting for Svelte, TypeScript, JavaScript, HTML, and CSS.
+The Tree-sitter plugin is pinned to its `master` branch because its `main` branch requires Neovim 0.12.
 
-- The main nvchad repo (NvChad/NvChad) is used as a plugin by this repo.
-- So you just import its modules , like `require "nvchad.options" , require "nvchad.mappings"`
-- So you can delete the .git from this repo ( when you clone it locally ) or fork it :)
-
-# Credits
-
-1) Lazyvim starter https://github.com/LazyVim/starter as nvchad's starter was inspired by Lazyvim's . It made a lot of things easier!
+After copying this directory to `~/.config/nvim`, run `nvim --headless '+Lazy! sync' +qa`.
+If language parsers are still missing, open Neovim and run `:TSInstallSync svelte html css javascript typescript tsx`.

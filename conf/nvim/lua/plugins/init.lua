@@ -23,13 +23,18 @@ return {
   -- test new blink
   -- { import = "nvchad.blink.lazyspec" },
 
-  -- {
-  -- 	"nvim-treesitter/nvim-treesitter",
-  -- 	opts = {
-  -- 		ensure_installed = {
-  -- 			"vim", "lua", "vimdoc",
-  --      "html", "css"
-  -- 		},
-  -- 	},
-  -- },
+  {
+    "nvim-treesitter/nvim-treesitter",
+    branch = "master", -- compatible with Neovim 0.10/0.11
+    lazy = false, -- queries must be available before FileType starts the highlighter
+    main = "nvim-treesitter.configs",
+    build = ":TSUpdate",
+    opts = {
+      ensure_installed = {
+        "lua", "luadoc", "printf", "vim", "vimdoc",
+        "svelte", "html", "css", "javascript", "typescript", "tsx",
+      },
+      highlight = { enable = true },
+    },
+  },
 }
