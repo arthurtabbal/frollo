@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "bin"))
 
 from lib.runner.permissions import (
     _answer_question_request,
+    _read_question_answer,
     _handle_control_request,
     _handle_user_question,
     _write_stdin,
@@ -163,6 +164,16 @@ class TestAnswerQuestionRequest:
         assert response == {"behavior": "allow", "updatedInput": {
             **request["input"], "answers": {"Qual caminho?": "Prefiro outro caminho, amanhã"},
         }}
+
+    def test_texto_livre_vazio_mantem_selecao_multipla(self, monkeypatch):
+        import io
+
+        monkeypatch.setattr("lib.runner.permissions._pick_options", lambda options, multiple: [0, 2])
+        monkeypatch.setattr("lib.runner.permissions.sys.stdin", io.StringIO("\n"))
+        question = {"options": [{"label": "A", "description": ""}, {"label": "B", "description": ""}],
+                    "multiple": True}
+
+        assert _read_question_answer(question, force_other=True) == ["A"]
 
     def test_cancelar_nega_a_tool(self, monkeypatch):
         import io

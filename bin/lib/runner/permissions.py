@@ -165,14 +165,15 @@ def _read_question_answer(question, *, force_other=False):
     for index in indexes:
         option = shown_options[index]
         if option.get("_other"):
-            sys.stdout.write(f"{DIM}Outro: {RESET}")
+            sys.stdout.write(f"{DIM}Resposta: {RESET}")
             sys.stdout.flush()
             custom = sys.stdin.readline().strip()
-            if not custom:
-                return None
-            selected.append(custom)
+            if custom:
+                selected.append(custom)
         else:
             selected.append(option["label"])
+    if not selected:
+        return None
     sys.stdout.write(f"{YELLOW}✓ {', '.join(selected)}{RESET}\n")
     return selected
 
