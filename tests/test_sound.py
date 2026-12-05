@@ -36,3 +36,25 @@ def test_play_respects_setting_and_spawns_player(tmp_path, monkeypatch):
     sound.play("question")
     popen.assert_called_once()
     assert popen.call_args.args[0][-1] == str(tmp_path / "question.wav")
+
+
+def test_cache_fica_no_home_do_usuario(monkeypatch, tmp_path):
+    import importlib
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    reloaded = importlib.reload(sound)
+    try:
+        assert reloaded._CACHE == tmp_path / "frollo" / "sounds"
+    finally:
+        monkeypatch.delenv("XDG_CACHE_HOME")
+        importlib.reload(sound)
+
+
+def test_write_wav_nao_segue_link_nem_sobrescreve(tmp_path):
+    import pytest
+    alvo = tmp_path / "alvo.txt"
+    alvo.write_text("intacto")
+    link = tmp_path / "done.wav"
+    link.symlink_to(alvo)
+    with pytest.raises(OSError):
+        sound._write_wav(link, sound._NOTES["done"])
+    assert alvo.read_text() == "intacto"

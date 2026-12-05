@@ -5,7 +5,6 @@ import os
 import shutil
 import struct
 import subprocess
-import tempfile
 import wave
 from pathlib import Path
 
@@ -19,12 +18,14 @@ _NOTES = {
 }
 _PLAYERS = (("paplay", ()), ("pw-play", ()), ("aplay", ("-q",)),
             ("ffplay", ("-nodisp", "-autoexit", "-loglevel", "quiet")))
-_CACHE = Path(tempfile.gettempdir()) / f"frollo-sounds-{os.getuid()}"
+_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "frollo" / "sounds"
 
 
 def _write_wav(path, notes):
     rate = 22050
-    with wave.open(str(path), "wb") as wav:
+    # O_EXCL|O_NOFOLLOW: nunca escreve através de link nem sobre arquivo alheio.
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as raw, wave.open(raw, "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(rate)
@@ -47,10 +48,13 @@ def play(kind):
     if player is None:
         return
     try:
-        _CACHE.mkdir(mode=0o700, exist_ok=True)
+        _CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
         path = _CACHE / f"{kind}.wav"
         if not path.exists():
-            _write_wav(path, _NOTES[kind])
+            try:
+                _write_wav(path, _NOTES[kind])
+            except FileExistsError:
+                pass  # outro processo do Frollo gerou o mesmo toque ao mesmo tempo
         subprocess.Popen([player[0], *player[1], str(path)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, close_fds=False)
