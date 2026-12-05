@@ -143,6 +143,27 @@ class TestAnswerQuestionRequest:
         assert response["updatedInput"]["answers"] == {"Qual cor?": "Azul"}
         assert response["updatedInput"]["questions"] == request["input"]["questions"]
 
+    def test_ask_user_question_aceita_texto_sem_is_other_no_mesmo_turno(self, monkeypatch, capsys):
+        import io
+
+        monkeypatch.setattr("lib.runner.permissions._cooked_stdin", _fake_raw_stdin)
+        monkeypatch.setattr("lib.runner.permissions._raw_stdin", _fake_raw_stdin)
+        monkeypatch.setattr("lib.runner.permissions.sys.stdin", io.StringIO("Prefiro outro caminho, amanhã\n"))
+        keys = iter([b"\x1b[B", b"\x1b[B", b"\r"])
+        monkeypatch.setattr("lib.runner.permissions._read_picker_key", lambda: next(keys))
+        request = _can_use_tool("AskUserQuestion", {"questions": [{
+            "question": "Qual caminho?", "header": "Caminho",
+            "options": [{"label": "A"}, {"label": "B"}],
+        }]})["request"]
+
+        answers, response = _answer_question_request(request, normalize_user_questions(request["input"]))
+
+        assert "Escrever resposta…" in capsys.readouterr().out
+        assert answers == {"Caminho": ["Prefiro outro caminho, amanhã"]}
+        assert response == {"behavior": "allow", "updatedInput": {
+            **request["input"], "answers": {"Qual caminho?": "Prefiro outro caminho, amanhã"},
+        }}
+
     def test_cancelar_nega_a_tool(self, monkeypatch):
         import io
 

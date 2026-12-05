@@ -138,7 +138,7 @@ def normalize_user_questions(inp, fallback=""):
     return questions
 
 
-def _read_question_answer(question):
+def _read_question_answer(question, *, force_other=False):
     options = question["options"]
     if not options:
         if question.get("secret"):
@@ -150,8 +150,8 @@ def _read_question_answer(question):
         return [answer] if answer else None
 
     shown_options = list(options)
-    if question.get("allow_other"):
-        shown_options.append({"label": "Outro…", "description": "resposta livre", "_other": True})
+    if force_other or question.get("allow_other"):
+        shown_options.append({"label": "Escrever resposta…", "description": "texto livre", "_other": True})
     for index, option in enumerate(shown_options, 1):
         detail = f" — {option['description']}" if option["description"] else ""
         sys.stdout.write(f"  {YELLOW}{index}.{RESET} {option['label']}{DIM}{detail}{RESET}\n")
@@ -246,7 +246,7 @@ def ask_user_questions(tool_name, questions):
             if question["header"]:
                 sys.stdout.write(f"{DIM}{question['header']}{RESET}\n")
             sys.stdout.write(f"{question['question']}\n")
-            answer = _read_question_answer(question)
+            answer = _read_question_answer(question, force_other=tool_name == "AskUserQuestion")
             if answer is None:
                 sys.stdout.write("\n")
                 sys.stdout.flush()
