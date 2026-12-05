@@ -414,10 +414,14 @@ class ClaudeClient:
                 [claude_bin, "auth", "status", "--json"],
                 capture_output=True, text=True, timeout=6,
             )
-            if proc.returncode:
-                raise RuntimeError(proc.stderr.strip() or f"exit code {proc.returncode}")
-            status = json.loads(proc.stdout)
+            try:
+                status = json.loads(proc.stdout)
+            except ValueError:
+                status = None
+            # Deslogado, o CLI pode sair com código ≠ 0 mas ainda descrever o estado em JSON.
             if not isinstance(status, dict):
+                if proc.returncode:
+                    raise RuntimeError(proc.stderr.strip() or f"exit code {proc.returncode}")
                 raise ValueError("auth status não retornou um objeto JSON")
         except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as exc:
             errors.report_once(
@@ -427,7 +431,7 @@ class ClaudeClient:
                 chat=False, tools=False,
             )
             return
-        email = status.get("email") or None
+        email = (status.get("email") or None) if status.get("loggedIn", True) else None
         if (not getattr(self, "_claude_account_email_checked", False)
                 or email != getattr(self, "_claude_account_email", None)):
             self._claude_account_email_checked = True
@@ -471,9 +475,13 @@ class ClaudeClient:
         while True:
             self._refresh_claude_account()
             last = getattr(self, "_last_usage_at", 0.0)
-            if not last or time.time() - last >= USAGE_REFRESH_SECONDS:
+            elapsed = time.time() - last if last else None
+            if elapsed is None or elapsed >= USAGE_REFRESH_SECONDS:
                 self._fetch_usage_once()
-            time.sleep(USAGE_REFRESH_SECONDS)
+                wait = USAGE_REFRESH_SECONDS
+            else:
+                wait = USAGE_REFRESH_SECONDS - elapsed
+            time.sleep(wait)
 
     def _codex_usage_loop(self):
         while True:

@@ -423,6 +423,29 @@ class TestUsageRefresh:
         client._refresh_claude_account.assert_called_once_with()
         client._fetch_usage_once.assert_not_called()
 
+    def test_poll_claude_limpa_email_quando_deslogado_com_exit_nao_zero(self, client):
+        client._usage_errors_seen = set()
+        client._update_stats_title = MagicMock()
+
+        with patch("chat.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = '{"loggedIn": true, "email": "primeira@example.com"}'
+            client._refresh_claude_account()
+            run.return_value.returncode = 1
+            run.return_value.stdout = '{"loggedIn": false}'
+            client._refresh_claude_account()
+
+        client._update_stats_title.assert_called_with(None)
+
+    def test_loop_claude_dorme_so_o_restante_do_intervalo(self, client):
+        client._last_usage_at = time.time() - 100
+        client._refresh_claude_account = MagicMock()
+        client._fetch_usage_once = MagicMock()
+        with patch("chat.time.sleep", side_effect=KeyboardInterrupt) as sleep:
+            with pytest.raises(KeyboardInterrupt):
+                client._usage_loop()
+        assert sleep.call_args.args[0] == pytest.approx(sys.modules["chat"].USAGE_REFRESH_SECONDS - 100, abs=2)
+
     def test_poll_codex_atualiza_contexto_antes_de_repintar_cota(self, client):
         client.backend_profile = backend_profile("codex")
         client._usage_errors_seen = set()
