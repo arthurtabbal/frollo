@@ -451,8 +451,33 @@ class TestCodexAdapter:
             "mcpServer/startupStatus/updated",
             "thread/goal/cleared",
             "thread/settings/updated",
+            "thread/readState/changed",
         ):
             assert adapter.normalize({"method": method, "params": {}}) == []
+
+    def test_mapeia_chamada_mcp_e_reconhece_sleep(self):
+        adapter = _adapter()
+        item = {"type": "mcpToolCall", "id": "mcp-1", "server": "github",
+                "tool": "get_issue", "arguments": {"number": 4}, "status": "inProgress"}
+        started = adapter.normalize({"method": "item/started", "params": {"turnId": "t-1", "item": item}})
+        assert started[0]["kind"] == "tool.started"
+        assert started[0]["payload"]["tool"]["name"] == "get_issue"
+        assert started[0]["item_id"] == "mcp-1"
+
+        item.update(status="completed", result={"content": [{"type": "text", "text": "ok"}]})
+        completed = adapter.normalize({"method": "item/completed", "params": {"turnId": "t-1", "item": item}})
+        assert completed[0]["kind"] == "tool.finished"
+        assert completed[0]["payload"]["tool"]["result"] == item["result"]
+
+        item.update(status="failed", error={"message": "sem acesso"})
+        failed = adapter.normalize({"method": "item/completed", "params": {"turnId": "t-1", "item": item}})
+        assert failed[0]["kind"] == "tool.failed"
+        assert failed[0]["payload"]["tool"]["error"]["message"] == "sem acesso"
+
+        for method in ("item/started", "item/completed"):
+            assert adapter.normalize({"method": method, "params": {
+                "turnId": "t-1", "item": {"type": "sleep", "id": "sleep-1", "durationMs": 1000},
+            }}) == []
 
     def test_ciclo_de_mensagens_conhecidas_nao_vira_unknown_item(self):
         adapter = _adapter()
@@ -938,6 +963,26 @@ class TestCodexRenderer:
 
         assert mock_call.call_args.args[0]["name"] == "WebSearch"
         assert mock_call.call_args.args[0]["input"]["query"] == "site:example.com frollo"
+
+    def test_mcp_renderiza_chamada_resultado_e_falha(self):
+        renderer, _ = self._renderer()
+        with patch("lib.runner.codex.log_tool_call") as mock_call, \
+             patch("lib.runner.codex.log_tool_result") as mock_result, \
+             patch("lib.runner.codex.errors.report") as mock_error:
+            renderer.handle({"kind": "tool.started", "provider": {}, "payload": {
+                "tool": {"server": "github", "name": "get_issue", "arguments": {"number": 4}},
+            }})
+            renderer.handle({"kind": "tool.finished", "provider": {}, "payload": {
+                "tool": {"server": "github", "name": "get_issue", "result": {
+                    "content": [{"type": "text", "text": "ok"}],
+                }},
+            }})
+            renderer.handle({"kind": "tool.failed", "provider": {}, "payload": {
+                "tool": {"server": "github", "name": "get_issue", "error": {"message": "sem acesso"}},
+            }})
+        assert mock_call.call_args.args[0]["name"] == "github/get_issue"
+        mock_result.assert_called_once_with({"content": [{"type": "text", "text": "ok"}]})
+        assert "sem acesso" in mock_error.call_args.args[1]
 
     def test_web_search_started_e_completed_nao_duplicam_linha(self):
         renderer, _ = self._renderer()

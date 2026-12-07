@@ -59,6 +59,7 @@ _CODEX_IGNORED_NOTIFICATIONS = {
     "remoteControl/status/changed",
     "thread/goal/cleared",
     "thread/settings/updated",
+    "thread/readState/changed",
 }
 
 
@@ -886,6 +887,14 @@ class _CodexAdapter:
 
     def _item_started(self, item, params, raw):
         typ = item.get("type")
+        if typ == "sleep":
+            return []
+        if typ == "mcpToolCall":
+            return [self.event("tool.started", {
+                "status": item.get("status"),
+                "tool": {"server": item.get("server"), "name": item.get("tool"),
+                         "arguments": item.get("arguments")},
+            }, turn_id=params.get("turnId"), item_id=item.get("id"), raw=raw)]
         if typ == "contextCompaction":
             self.compaction_started = True
             return [self.event("context.compaction.started", {
@@ -956,6 +965,17 @@ class _CodexAdapter:
 
     def _item_completed(self, item, params, raw):
         typ = item.get("type")
+        if typ == "sleep":
+            return []
+        if typ == "mcpToolCall":
+            status = item.get("status")
+            kind = "tool.failed" if status == "failed" or item.get("error") else "tool.finished"
+            return [self.event(kind, {
+                "status": status,
+                "tool": {"server": item.get("server"), "name": item.get("tool"),
+                         "result": item.get("result"), "error": item.get("error"),
+                         "duration_ms": item.get("durationMs")},
+            }, turn_id=params.get("turnId"), item_id=item.get("id"), raw=raw)]
         if typ == "contextCompaction":
             self.compaction_done = True
             return [self.event("context.compaction.finished", {
@@ -1218,6 +1238,27 @@ class _CodexRenderer:
             self.assistant_text.push_delta(payload.get("delta", ""), event.get("item_id"))
         elif kind == "message.assistant.completed":
             self.assistant_text.finish(add_newline_if_mid_line=True)
+        elif kind == "tool.started":
+            tool = payload.get("tool") or {}
+            name = "/".join(part for part in (tool.get("server"), tool.get("name")) if part)
+            log_tool_call({"name": name or "MCP tool", "input": tool.get("arguments") or {}},
+                          self.client.nvim_pane, self.client.tmux_srv, self.client.editor_bin, self.render)
+        elif kind in ("tool.finished", "tool.failed"):
+            tool = payload.get("tool") or {}
+            result = tool.get("result") or {}
+            if isinstance(result, dict):
+                content = result.get("content") or []
+                if isinstance(content, list):
+                    text_parts = [part for part in content if isinstance(part, dict)]
+                    if text_parts:
+                        log_tool_result({"content": text_parts})
+            if kind == "tool.failed":
+                error = tool.get("error") or {}
+                message = error.get("message") if isinstance(error, dict) else str(error)
+                name = "/".join(part for part in (tool.get("server"), tool.get("name")) if part)
+                errors.report("codex/provider", f"{name or 'MCP tool'}: {message or 'falhou'}",
+                              code="tool_failed", raw=event.get("raw"),
+                              tmux_srv=self.client.tmux_srv)
         elif kind == "command.started":
             command = (payload.get("command") or {}).get("command") or "command"
             self.command_output_buffers[event.get("item_id") or "__current__"] = ""

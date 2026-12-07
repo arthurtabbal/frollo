@@ -336,6 +336,10 @@ Preços e tamanhos de janela de contexto por modelo em `runner/stats.py`.
 
 **Backend Codex**: `frollo --backend codex` (atalho: `frollo --codex`) troca o cliente ativo para `codex app-server`. O prompt mostra badge `codex`, o título do pane inclui o backend, modelo observado e effort; o pane de thinking mostra apenas títulos/tópicos resumidos do raciocínio, enquanto comandos/diffs/buscas web aparecem no pane de tools. A linha de cota não reaproveita o cache Claude: ela consulta `account/rateLimits/read` no startup e a cada 5min por default, também aceita os updates esparsos `account/rateLimits/updated`, e formata o reset numérico do app-server como hora/data curta. O título do stats pane começa como `stats · codex` e passa ao email retornado por `account/read` no polling do próprio backend. A barra de contexto é atualizada nos eventos `thread/tokenUsage/updated` e usa `inputTokens` como ocupação total da janela; `cachedInputTokens` aparece como detalhe do turno, mas não entra somado de novo na linha `ctx`. As capabilities atuais habilitam seleção nativa de modelo e effort, descobertos via `model/list`; agent/advisor segue desabilitado. `--resume` sem ID lista threads do projeto via `thread/list`; `--resume <id>` e `/refresh` usam `thread/resume`.
 
+Chamadas `mcpToolCall` do Codex aparecem no pane de tools com servidor/ferramenta, resultado textual
+e falha visível via `errors.report()`. Itens `sleep` são pausas internas; `thread/readState/changed`
+atualiza apenas o estado de leitura. O adapter reconhece esses eventos sem gerar warnings.
+
 A linha `ctx` também é reconciliada no polling periódico da cota a partir do último evento
 `token_count` persistido no rollout local do Codex. Isso cobre mudanças fora do ciclo normal de um
 turno; ao concluir `/compact`, a mesma leitura é forçada imediatamente. No Claude, o
